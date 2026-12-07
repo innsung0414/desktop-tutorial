@@ -40,6 +40,35 @@ public static class DeepBlueFishDetails
         "Fish_Asset_Turbot", "Fish_Asset_YellowTang", "Fish_Asset_ZebraClownFish"
     };
 
+    // Distance compresses shoreline, reef and offshore habitats into one playable cast.
+    public static int CastBand(string fishId)
+    {
+        switch (fishId)
+        {
+            case GuppyIconId:
+            case ClownfishIconId:
+            case "Fish_Asset_Betta":
+            case "Fish_Asset_BlueGoldfish":
+            case "Fish_Asset_Goldfish":
+            case "Fish_Asset_Tetra":
+            case "Fish_Asset_Koi":
+            case "Fish_Asset_ArmoredCatfish":
+            case "Fish_Asset_FlowerHorn":
+            case "Fish_Asset_Piranha":
+            case "Fish_Asset_MandarinFish":
+            case "Fish_Asset_ZebraClownFish":
+            case "Fish_Asset_Clownfish": return 0;
+            case "Fish_Asset_Blobfish":
+            case "Fish_Asset_Anglerfish":
+            case "Fish_Asset_GoblinShark":
+            case "Fish_Asset_Sunfish":
+            case "Fish_Asset_Shark":
+            case "Fish_Asset_Swordfish":
+            case "Fish_Asset_Tuna": return 2;
+            default: return 1;
+        }
+    }
+
     public static Vector2 WeightRange(Sprite icon)
     {
         return WeightRange(icon != null ? icon.name : string.Empty);

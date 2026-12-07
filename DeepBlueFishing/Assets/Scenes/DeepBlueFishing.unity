@@ -8580,7 +8580,7 @@ Light:
   serializedVersion: 12
   m_Type: 1
   m_Color: {r: 1, g: 0.87, b: 0.7, a: 1}
-  m_Intensity: 1.45
+  m_Intensity: 1.63
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -19024,15 +19024,15 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 978166238}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.21001044, y: 0.052361485, z: -0.23618738, w: 0.94729584}
-  m_LocalPosition: {x: 0.3, y: -0.8, z: 0.48}
+  m_LocalRotation: {x: 0.2299, y: 0.04054, z: -0.16886, w: 0.9576}
+  m_LocalPosition: {x: 0.34, y: -0.55, z: 0.68}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2119608994}
   - {fileID: 59899545}
   m_Father: {fileID: 1706125443}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 27, y: 0, z: -20}
 --- !u!1 &980996714
 GameObject:
   m_ObjectHideFlags: 0
@@ -19870,7 +19870,7 @@ Transform:
   m_GameObject: {fileID: 1034189029}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.45, z: 78}
+  m_LocalPosition: {x: 0, y: -28.45, z: 78}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -21232,9 +21232,9 @@ MonoBehaviour:
   minimumBiteDelaySeconds: 3
   maximumBiteDelaySeconds: 8
   hookWindowSeconds: 5
-  reelProgressPerSecond: 0.25
-  tensionGainPerSecond: 0.35
-  tensionLossPerSecond: 0.25
+  reelProgressPerCombo: 0.25
+  tensionGainPerSecond: 0.32
+  tensionLossPerSecond: 0.32
   waterLevel: 0.05
   waterBoundsX: {x: -24, y: 24}
   waterBoundsZ: {x: 13, y: 42}

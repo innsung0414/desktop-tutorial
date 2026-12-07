@@ -1,0 +1,10 @@
+Asset: Fishing Rod (FishingRod_Lvl3)
+Creator: Quaternius
+Source page: https://poly.pizza/m/lDlWQjn9Zg
+Original file: FishingRod_Quaternius.glb
+License: CC0 1.0 Public Domain; attribution is not required.
+License page: https://creativecommons.org/publicdomain/zero/1.0/
+
+The original GLB is kept here. The runtime OBJ and MTL were converted from it
+for Unity's built-in model importer. The node's rotation and scale were baked
+into the exported mesh. In game, the rod model is scaled for the first-person view.

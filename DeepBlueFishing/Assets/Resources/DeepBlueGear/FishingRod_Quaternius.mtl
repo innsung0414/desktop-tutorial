@@ -1,0 +1,15 @@
+# Quaternius Fishing Rod; source glTF material colors.
+
+newmtl Metal
+Ka 0 0 0
+Kd 0.085387 0.085913 0.121858
+Ks 0.400000 0.400000 0.400000
+Ns 584.9
+illum 2
+
+newmtl Black
+Ka 0 0 0
+Kd 0.026481 0.026481 0.026481
+Ks 0.400000 0.400000 0.400000
+Ns 584.9
+illum 2

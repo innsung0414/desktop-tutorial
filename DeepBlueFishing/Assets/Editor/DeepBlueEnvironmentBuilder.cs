@@ -562,7 +562,7 @@ public static class DeepBlueEnvironmentBuilder
         Undo.RecordObject(water,"Water layer");water.layer=4;
         var mat=AssetDatabase.LoadAssetAtPath<Material>(Art+"Materials/Dawn Lake.mat");
         if(mat==null){mat=new Material(Shader.Find("Deep Blue/Lake Surface"));AssetDatabase.CreateAsset(mat,Art+"Materials/Dawn Lake.mat");}
-        mat.SetTexture("_SkyTex",Tex("Dawn_Sky"));mat.SetFloat("_ReflectionStrength",0.55f);EditorUtility.SetDirty(mat);
+        mat.SetTexture("_SkyTex",Tex("Dawn_Sky"));mat.SetFloat("_ReflectionStrength",0.55f);mat.SetFloat("_WindStrength",0.2f);mat.SetFloat("_WaveSpeed",1f);EditorUtility.SetDirty(mat);
         var renderer=water.GetComponent<Renderer>();Undo.RecordObject(renderer,"Apply lake surface");renderer.sharedMaterial=mat;
         renderer.reflectionProbeUsage=ReflectionProbeUsage.Simple;
         foreach(string name in new[]{"Water Death Zone","Lake Bed (Collision)"})
@@ -576,12 +576,12 @@ public static class DeepBlueEnvironmentBuilder
         if(sky==null){sky=new Material(Shader.Find("Skybox/Panoramic"));AssetDatabase.CreateAsset(sky,Art+"Materials/Dawn Sky.mat");}
         sky.SetTexture("_MainTex",Tex("Dawn_Sky"));sky.SetFloat("_Exposure",0.85f);sky.SetFloat("_Rotation",75);EditorUtility.SetDirty(sky);
         RenderSettings.skybox=sky;RenderSettings.ambientMode=AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor=new Color(0.56f,0.63f,0.68f);RenderSettings.ambientEquatorColor=new Color(0.43f,0.49f,0.46f);
-        RenderSettings.ambientGroundColor=new Color(0.24f,0.27f,0.23f);
+        RenderSettings.ambientSkyColor=new Color(0.61f,0.68f,0.73f);RenderSettings.ambientEquatorColor=new Color(0.46f,0.52f,0.50f);
+        RenderSettings.ambientGroundColor=new Color(0.27f,0.30f,0.27f);
         RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;
-        RenderSettings.fogColor=new Color(0.40f,0.53f,0.57f);RenderSettings.fogDensity=0.0036f;
+        RenderSettings.fogColor=new Color(0.42f,0.55f,0.59f);RenderSettings.fogDensity=0.0034f;
         Light sun=GameObject.Find("Sun").GetComponent<Light>();Undo.RecordObject(sun,"Dawn lighting");Undo.RecordObject(sun.transform,"Dawn lighting");
-        sun.transform.rotation=Quaternion.Euler(24,-34,0);sun.color=new Color(1,0.87f,0.70f);sun.intensity=1.45f;
+        sun.transform.rotation=Quaternion.Euler(24,-34,0);sun.color=new Color(1,0.87f,0.70f);sun.intensity=1.63f;
         sun.shadows=LightShadows.Soft;sun.shadowStrength=0.8f;RenderSettings.sun=sun;
         Camera camera=Camera.main;Undo.RecordObject(camera,"Environment visibility");camera.farClipPlane=520;camera.clearFlags=CameraClearFlags.Skybox;
         var data=camera.GetComponent<UniversalAdditionalCameraData>();if(data==null)data=Undo.AddComponent<UniversalAdditionalCameraData>(camera.gameObject);
@@ -591,9 +591,9 @@ public static class DeepBlueEnvironmentBuilder
         var profile=AssetDatabase.LoadAssetAtPath<VolumeProfile>(Art+"Dawn Grade.asset");
         if(profile==null){profile=ScriptableObject.CreateInstance<VolumeProfile>();AssetDatabase.CreateAsset(profile,Art+"Dawn Grade.asset");}
         var tone=Override<Tonemapping>(profile);tone.mode.Override(TonemappingMode.ACES);
-        var color=Override<ColorAdjustments>(profile);color.postExposure.Override(0.3f);color.contrast.Override(7);color.saturation.Override(-5);
+        var color=Override<ColorAdjustments>(profile);color.postExposure.Override(0.54f);color.contrast.Override(5);color.saturation.Override(-2);
         var bloom=Override<Bloom>(profile);bloom.intensity.Override(0.15f);bloom.threshold.Override(1.1f);bloom.scatter.Override(0.5f);
-        var vignette=Override<Vignette>(profile);vignette.intensity.Override(0.12f);vignette.smoothness.Override(0.4f);
+        var vignette=Override<Vignette>(profile);vignette.intensity.Override(0.08f);vignette.smoothness.Override(0.4f);
         EditorUtility.SetDirty(profile);
         var volume=Group("Dawn atmosphere volume").gameObject.AddComponent<Volume>();volume.isGlobal=true;volume.priority=10;volume.sharedProfile=profile;
         var probe=Group("Lake reflection probe").gameObject.AddComponent<ReflectionProbe>();probe.transform.position=new Vector3(0,3,20);

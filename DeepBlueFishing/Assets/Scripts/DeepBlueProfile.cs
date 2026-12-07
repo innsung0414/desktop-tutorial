@@ -121,6 +121,14 @@ public static class DeepBlueProfile
         Save();
     }
 
+    public static void GrantCredits(int amount)
+    {
+        EnsureEconomy();
+        if (amount <= 0) return;
+        PlayerPrefs.SetInt(Prefix + "Credits", Credits + amount);
+        Save();
+    }
+
     /// <summary>현재 보관함의 물고기를 모두 팔고, 도감 기록은 그대로 둡니다.</summary>
     public static int SellAllFish(Sprite[] species, out int fishCount)
     {

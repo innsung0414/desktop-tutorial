@@ -10,6 +10,30 @@ using UnityEngine;
 /// </summary>
 public static class DeepBlueWindowsBuild
 {
+    [MenuItem("Deep Blue/Build Windows Installer")]
+    public static void BuildWindowsInstaller()
+    {
+        string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        if (!BuildWindows64At(Path.Combine(root, "Builds", "Windows", "Deep Blue.exe"))) return;
+        var start = new System.Diagnostics.ProcessStartInfo("python.exe", "Tools/WindowsInstaller/package.py")
+        {
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true
+        };
+        using (var process = System.Diagnostics.Process.Start(start))
+        {
+            string errors = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                throw new UnityEditor.Build.BuildFailedException(errors);
+        }
+        string installer = Path.Combine(root, "Builds", "DeepBlue-Setup-x64.exe");
+        Debug.Log("Deep Blue installer built: " + installer);
+        if (!Application.isBatchMode) EditorUtility.RevealInFinder(installer);
+    }
+
     [MenuItem("Deep Blue/Build Windows x64")]
     public static void BuildWindows64()
     {
@@ -110,7 +134,7 @@ public static class DeepBlueWindowsBuild
         }
     }
 
-    private static void BuildWindows64At(string executablePath)
+    private static bool BuildWindows64At(string executablePath)
     {
         string[] scenes = EditorBuildSettings.scenes
             .Where(scene => scene.enabled)
@@ -120,7 +144,7 @@ public static class DeepBlueWindowsBuild
         if (scenes.Length == 0)
         {
             Debug.LogError("Deep Blue build stopped: add an enabled scene in Build Profiles first.");
-            return;
+            return false;
         }
 
         string outputDirectory = Path.GetDirectoryName(executablePath);
@@ -139,11 +163,13 @@ public static class DeepBlueWindowsBuild
         {
             float sizeInMegabytes = report.summary.totalSize / (1024f * 1024f);
             Debug.Log($"Deep Blue Windows build succeeded: {executablePath} ({sizeInMegabytes:F1} MB).");
+            return true;
         }
         else
         {
             Debug.LogError($"Deep Blue Windows build failed: {report.summary.result}, " +
                 $"errors: {report.summary.totalErrors}.");
+            return false;
         }
     }
 }

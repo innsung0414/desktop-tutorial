@@ -51,7 +51,6 @@ public class DeepBlueMenus : MonoBehaviour
     private UnityEngine.UI.Text volumeValue;
     private UnityEngine.UI.Text sensitivityValue;
     private Font font;
-    private bool ownsFont;
     private FishingGameController fishing;
     private DrowningController drowning;
     private FirstPersonLook look;
@@ -75,9 +74,7 @@ public class DeepBlueMenus : MonoBehaviour
         fishing = GetComponent<FishingGameController>();
         drowning = FindFirstObjectByType<DrowningController>();
         look = FindFirstObjectByType<FirstPersonLook>();
-        font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 24);
-        ownsFont = font != null;
-        if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        font = Resources.Load<Font>("DeepBlueFonts/Jua-Regular");
         AudioListener.volume = DeepBlueProfile.Volume;
         BuildMenus();
         Show(Page.Title);
@@ -88,7 +85,8 @@ public class DeepBlueMenus : MonoBehaviour
         if (startAfterReload)
         {
             startAfterReload = false;
-            BeginFishing();
+            sessionStarted = true;
+            ResumeFishing();
         }
     }
 
@@ -145,7 +143,8 @@ public class DeepBlueMenus : MonoBehaviour
     private void BeginFishing()
     {
         sessionStarted = true;
-        ResumeFishing();
+        returnPage = Page.Playing;
+        Show(Page.Guide);
     }
 
     private void ResumeFishing()
@@ -204,9 +203,6 @@ public class DeepBlueMenus : MonoBehaviour
         AudioListener.pause = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        if (ownsFont && font != null) Destroy(font);
-        font = null;
-        ownsFont = false;
     }
 
     private void BuildMenus()
@@ -304,14 +300,21 @@ public class DeepBlueMenus : MonoBehaviour
     {
         var root = Card(Page.Guide, "처음 하는 낚시", "서두르지 말고, 줄의 힘을 느껴 보세요.", 880, 620);
         string[] names = { "01   물가 둘러보기", "02   찌 던지기", "03   입질에 반응하기", "04   감고, 쉬고", "05   기록 모으기", "06   물을 조심하기" };
-        string[] details = { "WASD 이동 · 마우스 시점\nESC 메뉴 · TAB 도감", "왼쪽 버튼을 길게 누르면 멀리.\n버튼을 놓으면 찌를 던집니다.", "입질 알림 후 5초 안에\nSpace 또는 왼쪽 버튼으로 챔질.", "안정할 때 누르고 저항하면 쉬기.\n예고·장력 위험에는 버튼을 놓으세요.", "처음 보는 물고기가 더 자주 걸려요.\n낚시점에서 팔고 장비를 바꿔 보세요.", "물속에서 10초면 익사합니다.\n카운트다운이 끝나기 전에 탈출!" };
+        string[] details = {
+            "WASD로 이동하고 마우스로 둘러보세요.\nESC는 메뉴, TAB은 물고기 도감입니다.",
+            "왼쪽 버튼을 길게 눌러 힘을 모으세요.\n먼 곳을 노릴 땐 시선을 약 45도 올리고 놓으세요.",
+            "입질이 오면 화면에 표시된 방향으로\n마우스로 원을 그려 챔질하세요.",
+            "표시된 WASD 순서와 마우스 회전을 번갈아 입력해요.\n물고기가 강하게 당기면 잠시 쉬어 가세요.",
+            "결과를 확인한 뒤 왼쪽 버튼으로 닫으세요.\n낚시점에서 물고기를 팔고 장비를 살 수 있어요.",
+            "물에 빠지면 스페이스바를 길게 눌러 떠오르세요.\n시간이 다 되기 전에 물 밖으로 이동하세요."
+        };
         for (int i = 0; i < names.Length; i++)
         {
             float x = 32 + i % 2 * 420, y = 174 + i / 2 * 110;
             Label("Step " + i, root, names[i], 19, Teal, new Vector2(x, y), new Vector2(390, 30), true);
             Label("Instruction " + i, root, details[i], 17, Color.white, new Vector2(x, y + 36), new Vector2(390, 60));
         }
-        firstButtons[Page.Guide] = Button("Guide Back", root, "돌아가기   /   ESC", new Vector2(32, 536), new Vector2(816, 50), Back).gameObject;
+        firstButtons[Page.Guide] = Button("Guide Back", root, "ESC   ·   조작 안내 닫기", new Vector2(32, 536), new Vector2(816, 50), Back).gameObject;
     }
 
     private void BuildSettings()

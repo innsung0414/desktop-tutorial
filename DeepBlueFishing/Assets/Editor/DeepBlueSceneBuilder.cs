@@ -117,7 +117,7 @@ public static class DeepBlueSceneBuilder
         lookObject.FindProperty("cameraPivot").objectReferenceValue = cameraObject.transform;
         lookObject.ApplyModifiedPropertiesWithoutUndo();
 
-        Transform rodTip = CreateRod(cameraObject.transform, rodMaterial, lineMaterial);
+        Transform rodTip = CreateRod(cameraObject.transform, rodMaterial);
         Transform bobber = CreateBobber(redMaterial, whiteMaterial);
         LineRenderer fishingLine = CreateFishingLine(lineMaterial);
 
@@ -326,10 +326,8 @@ public static class DeepBlueSceneBuilder
 
     private static void CreateLakeBed()
     {
-        // A shallow lake bed keeps the water passable on foot; the dock and shore
-        // stay within the CharacterController's step height for an easy exit.
         GameObject lakeBed = new GameObject("Lake Bed (Collision)");
-        lakeBed.transform.position = new Vector3(0f, -0.45f, 26f);
+        lakeBed.transform.position = new Vector3(0f, -28.45f, 26f);
         lakeBed.AddComponent<BoxCollider>().size = new Vector3(60f, 0.4f, 32f);
     }
 
@@ -362,36 +360,48 @@ public static class DeepBlueSceneBuilder
         light.shadows = LightShadows.Soft;
     }
 
-    private static Transform CreateRod(Transform camera, Material material, Material tipMaterial)
+    private static Transform CreateRod(Transform camera, Material material)
     {
         GameObject rodRoot = new GameObject("Fishing Rod");
         rodRoot.transform.SetParent(camera, false);
-        rodRoot.transform.localPosition = new Vector3(0.30f, -0.80f, 0.48f);
-        rodRoot.transform.localRotation = Quaternion.Euler(25f, 0f, -28f);
+        rodRoot.transform.localPosition = new Vector3(0.34f, -0.55f, 0.68f);
+        rodRoot.transform.localRotation = Quaternion.Euler(27f, 0f, -20f);
 
-        GameObject rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        rod.name = "Rod Shaft";
-        rod.transform.SetParent(rodRoot.transform, false);
-        rod.transform.localPosition = new Vector3(0f, 0.48f, 0f);
-        rod.transform.localScale = new Vector3(0.025f, 0.62f, 0.025f);
-        rod.GetComponent<Renderer>().sharedMaterial = material;
-        Collider rodCollider = rod.GetComponent<Collider>();
-        if (rodCollider != null)
+        Transform rodShaft = new GameObject("Rod Shaft").transform;
+        rodShaft.SetParent(rodRoot.transform, false);
+
+        GameObject rodModelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Resources/DeepBlueGear/FishingRod_Quaternius.obj");
+        if (rodModelAsset != null)
         {
-            Object.DestroyImmediate(rodCollider);
+            GameObject model = Object.Instantiate(rodModelAsset, rodShaft, false);
+            model.name = "Quaternius Fishing Rod Model";
+            model.transform.localPosition = new Vector3(0f, -0.14f, 0f);
+            model.transform.localScale = Vector3.one * 0.18f;
+
+            foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] materials = renderer.sharedMaterials;
+                if (materials.Length == 0) materials = new Material[1];
+                for (int i = 0; i < materials.Length; i++) materials[i] = material;
+                renderer.sharedMaterials = materials;
+            }
+        }
+        else
+        {
+            GameObject fallback = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            fallback.name = "Fallback Rod Shaft";
+            fallback.transform.SetParent(rodShaft, false);
+            fallback.transform.localPosition = new Vector3(0f, 0.48f, 0f);
+            fallback.transform.localScale = new Vector3(0.025f, 0.62f, 0.025f);
+            fallback.GetComponent<Renderer>().sharedMaterial = material;
+            Collider fallbackCollider = fallback.GetComponent<Collider>();
+            if (fallbackCollider != null) Object.DestroyImmediate(fallbackCollider);
         }
 
         GameObject tip = new GameObject("Rod Tip");
         tip.transform.SetParent(rodRoot.transform, false);
-        tip.transform.localPosition = new Vector3(0f, 1.12f, 0.02f);
-
-        GameObject tipGuide = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        tipGuide.name = "Rod Tip Guide";
-        tipGuide.transform.SetParent(tip.transform, false);
-        tipGuide.transform.localScale = Vector3.one * 0.045f;
-        tipGuide.GetComponent<Renderer>().sharedMaterial = tipMaterial;
-        Collider tipCollider = tipGuide.GetComponent<Collider>();
-        if (tipCollider != null) Object.DestroyImmediate(tipCollider);
+        tip.transform.localPosition = new Vector3(0f, 1.04f, 0.02f);
 
         return tip.transform;
     }
@@ -428,7 +438,7 @@ public static class DeepBlueSceneBuilder
         GameObject lineObject = new GameObject("Fishing Line");
         LineRenderer line = lineObject.AddComponent<LineRenderer>();
         line.useWorldSpace = true;
-        line.positionCount = 2;
+        line.positionCount = 10;
         line.startWidth = 0.012f;
         line.endWidth = 0.009f;
         line.sharedMaterial = material;

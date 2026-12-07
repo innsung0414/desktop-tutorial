@@ -6,6 +6,8 @@ Shader "Deep Blue/Lake Surface"
         _ShallowColor("Ripple color", Color) = (0.09,0.29,0.28,1)
         _SkyTex("Dawn sky", 2D) = "gray" {}
         _ReflectionStrength("Sky reflection", Range(0,1)) = 0.65
+        _WindStrength("Wind ripple strength", Range(0,1.5)) = 0.2
+        _WaveSpeed("Surface wave speed", Range(0.1,2.5)) = 1
     }
     SubShader
     {
@@ -28,6 +30,8 @@ Shader "Deep Blue/Lake Surface"
                 half4 _DeepColor;
                 half4 _ShallowColor;
                 half _ReflectionStrength;
+                half _WindStrength;
+                half _WaveSpeed;
             CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half fog : TEXCOORD1; };
@@ -41,13 +45,16 @@ Shader "Deep Blue/Lake Surface"
             }
             half4 Frag(Varyings i) : SV_Target
             {
-                float2 p=i.positionWS.xz;
-                float t=_Time.y;
-                float a=dot(p,float2(1.7,0.6))+t*0.65;
-                float b=dot(p,float2(-0.9,2.1))-t*0.47;
-                float c=dot(p,float2(5.6,3.8))+t*1.05;
-                float d=dot(p,float2(-8.2,4.1))-t*0.8;
-                float2 slope=float2(cos(a)*0.046+cos(c)*0.018,cos(b)*0.041+cos(d)*0.015);
+                float wind=saturate(_WindStrength/1.5);
+                float2 p=i.positionWS.xz+float2(_Time.y*wind*0.22,_Time.y*wind*0.07);
+                float t=_Time.y*_WaveSpeed*(1+wind*0.55);
+                float scale=1+wind*0.35;
+                float a=dot(p,float2(1.7,0.6))*scale+t*0.65;
+                float b=dot(p,float2(-0.9,2.1))*scale-t*0.47;
+                float c=dot(p,float2(5.6,3.8))*scale+t*1.05;
+                float d=dot(p,float2(-8.2,4.1))*scale-t*0.8;
+                float waveAmplitude=0.85+wind*0.65;
+                float2 slope=float2(cos(a)*0.046+cos(c)*0.018,cos(b)*0.041+cos(d)*0.015)*waveAmplitude;
                 half3 n=normalize(half3(-slope.x,1,-slope.y));
                 half3 view=SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
                 half fresnel=0.05+0.8*pow(1-saturate(dot(n,view)),4);

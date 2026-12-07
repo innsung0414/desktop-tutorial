@@ -11,11 +11,15 @@ public class FirstPersonMovement : MonoBehaviour
     [SerializeField] private float gravity = -9.81f;
 
     private CharacterController characterController;
+    private FishingGameController fishingController;
+    private DrowningController drowningController;
     private float verticalVelocity;
 
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
+        drowningController = GetComponent<DrowningController>();
+        fishingController = FindFirstObjectByType<FishingGameController>();
     }
 
     private void Update()
@@ -32,10 +36,29 @@ public class FirstPersonMovement : MonoBehaviour
         input.y = (Keyboard.current.wKey.isPressed ? 1f : 0f)
                 - (Keyboard.current.sKey.isPressed ? 1f : 0f);
 
-        Vector3 moveDirection = transform.right * input.x + transform.forward * input.y;
+        bool swimming = drowningController != null && drowningController.IsInWater;
+        Vector3 moveDirection = !swimming && fishingController != null && fishingController.IsComboActive
+            ? Vector3.zero : transform.right * input.x + transform.forward * input.y;
         if (moveDirection.sqrMagnitude > 1f)
         {
             moveDirection.Normalize();
+        }
+
+        if (swimming)
+        {
+            bool ascend = Keyboard.current.spaceKey.isPressed;
+            verticalVelocity = Mathf.MoveTowards(Mathf.Max(verticalVelocity, -2.25f),
+                ascend ? 3.8f : -2.25f, 18f * Time.deltaTime);
+            Vector3 displacement = moveDirection * (moveSpeed * 0.65f * Time.deltaTime);
+            float verticalStep = verticalVelocity * Time.deltaTime;
+            if (verticalStep > 0f)
+            {
+                float headroom = drowningController.WaterZoneTop - 0.12f - characterController.bounds.min.y;
+                verticalStep = Mathf.Min(verticalStep, Mathf.Max(0f, headroom));
+            }
+            displacement.y = verticalStep;
+            characterController.Move(displacement);
+            return;
         }
 
         if (characterController.isGrounded && verticalVelocity < 0f)
