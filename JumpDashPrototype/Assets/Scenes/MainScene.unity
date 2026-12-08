@@ -469,6 +469,7 @@ GameObject:
   - component: {fileID: 296018100}
   - component: {fileID: 296018105}
   - component: {fileID: 296018106}
+  - component: {fileID: 296018107}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -488,26 +489,41 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e82eb7235c8d5804aaf7dd305ae135c3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  moveSpeed: 5
-  speedIncreaseRate: 0.055
-  maxMoveSpeed: 8
+  moveSpeed: 6.6
+  speedIncreaseRate: 0.116
+  maxMoveSpeed: 25
   jumpForce: 14
   dashForce: 18
-  dashSpeedBonus: 20
-  dashDuration: 0.15
+  dashSpeedBonus: 9.4
+  dashDuration: 0.42
   dashCooldown: 1.2
   groundCheck: {fileID: 1977731703}
   groundCheckRadius: 0.2
   groundLayer:
     serializedVersion: 2
     m_Bits: 8
-  jumpSound: {fileID: 8300000, guid: 6af19fbf3ea02364bb0e5b5796d68ce7, type: 3}
-  dashSound: {fileID: 8300000, guid: 213584777cf914c4e9aa3f08053acf4c, type: 3}
-  hitSound: {fileID: 8300000, guid: 50b626a8611395f409e9bfb55c1b0c05, type: 3}
   doubleJumpText: {fileID: 1464727223}
   doubleJumpEffectPrefab: {fileID: 7706810858072759437, guid: 2dfd71fc2c7684e46b2a92404546056c, type: 3}
   dashCooldownTimer: 0
   doubleJumpItemCount: 0
+--- !u!114 &296018107
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 296018099}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1199074b5d24b48b6e8164a216b0fb0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerRunVisuals
+  boardClearance: 0.004
+  transparentBottomPixels: 96
+  glideFrameDuration: 0.7
+  takeoffFrameDuration: 0.12
+  landingFrameDuration: 0.14
+  snowEmissionRate: 14
 --- !u!50 &296018102
 Rigidbody2D:
   serializedVersion: 5
@@ -531,7 +547,7 @@ Rigidbody2D:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 0
+  m_Interpolate: 1
   m_SleepingMode: 1
   m_CollisionDetection: 1
   m_Constraints: 4
@@ -2775,10 +2791,11 @@ MonoBehaviour:
   wideVisualGroundInset: 0.17
   minSpawnDelay: 2.4
   maxSpawnDelay: 3.2
-  spawnAcceleration: 0.025
-  minimumSpawnDelayFloor: 1.35
-  maximumSpawnDelayFloor: 1.9
-  minimumPatternGap: 11
+  introSpawnDelay: 0.7
+  spawnAcceleration: 0.045
+  minimumSpawnDelayFloor: 0.8
+  maximumSpawnDelayFloor: 1.3
+  minimumPatternGap: 4.4
 --- !u!4 &1973051195
 Transform:
   m_ObjectHideFlags: 0

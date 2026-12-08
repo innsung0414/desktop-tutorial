@@ -1,0 +1,21 @@
+MapleStory Font - NEXON Korea
+Official source: https://maplestory.nexon.com/Media/Font
+Original TTF package:
+https://ssl.nexon.com/s2/Game/Maplestory/Maple2013/image/data/MaplestoryFont_TTF.zip
+Downloaded for JumpDash on 2026-11-23.
+
+Copyright and usage notice
+메이플스토리 서체의 지적 재산권을 포함한 모든 권리는 (주)넥슨코리아에 있습니다.
+개인과 기업 사용자를 포함한 모든 사용자는 무료로 사용하고 배포할 수 있습니다.
+글꼴 파일은 임의로 수정하거나 편집하지 않고 배포된 원본 그대로 사용해야 합니다.
+글꼴 자체를 유료로 판매할 수 없습니다.
+이 저작권 안내와 함께 다른 소프트웨어에 번들하거나 임베디드 폰트로 사용할 수 있습니다.
+출처 표시가 권장됩니다. JumpDash는 넥슨의 메이플스토리 서체를 사용합니다.
+서체를 사용한 인쇄물·광고물(온라인 포함)은 넥슨의 프로모션에 활용될 수 있으며,
+이를 원치 않는 사용자는 넥슨에 요청할 수 있습니다.
+최신 사용 조건과 원문은 위 공식 배포 페이지에서 확인할 수 있습니다.
+
+Integration
+Maplestory Light.ttf and Maplestory Bold.ttf are copied byte-for-byte from the
+official TTF archive. Unity TextMeshPro creates dynamic SDF atlases at runtime;
+the original font files are not edited or subsetted.

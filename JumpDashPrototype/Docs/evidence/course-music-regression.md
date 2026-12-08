@@ -1,0 +1,16 @@
+- PASS 9 single-jump routes using live scene prefabs and pickup colliders. Small/Tall/Wide, speeds 5/10/15, trail lengths 5/6/7, and later three-obstacle patterns.
+- PASS crowded landing zone falls back to seven safely collectible ground coins.
+- PASS dash adds 3.00 world units of travel above base speed (previously 3.51).
+- PASS dash gate at speed 9: 0 → 440 ms of sampled launch positions, 411 valid input combinations, Space alone blocked.
+- PASS dash gate at speed 16: 0 → 380 ms of sampled launch positions, 296 valid input combinations, Space alone blocked.
+- PASS dash gate at speed 25: 0 → 320 ms of sampled launch positions, 225 valid input combinations, Space alone blocked.
+- PASS all three powerups on the grounded lane at speeds 6.6/15/25, protected approach and exit, and progressive spacing.
+- PASS all 12 extended obstacle groups appeared in the timed pools, six have four obstacles, and consecutive repeats are excluded.
+- PASS pooled dash opacity and fade, pickup marker/radius, three new sprites aligned to actual collision bounds, and live scene GPU preview.
+- PASS mirrored jump HUD, launch/landing refill, grounded dash lockout, air jump charge, and Korean/English text bounds.
+- PASS edge pickup, no duplicate award, three powerup messages, coin total, and dash active/ended HUD.
+- PASS title attract, start button and overlapping title-to-ride fade.
+- PASS synchronized ride layers gain intensity after sustained survival.
+- Offscreen 1920×1080 course camera (140 GPU-synchronized renders at 20+ units/s): median 0.7 ms, p95 1.1 ms. Unity Editor local result, scene camera only; player/obstacle contact disabled for continuous sampling.
+- PASS paused playback, continuous retry and reverse fade back to the title.
+Result: PASS

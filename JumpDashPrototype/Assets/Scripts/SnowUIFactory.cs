@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
@@ -11,21 +12,75 @@ public static class SnowUIFactory
     public static readonly Color MutedIce = new Color(0.61f, 0.79f, 0.88f, 1f);
 
     private static TMP_FontAsset cachedFont;
+    private static TMP_FontAsset cachedBoldFont;
     private static Sprite cachedRoundedSprite;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetFonts()
+    {
+        cachedFont = null;
+        cachedBoldFont = null;
+    }
 
     public static TMP_FontAsset Font
     {
         get
         {
             if (cachedFont == null)
-            {
-                cachedFont = Resources.Load<TMP_FontAsset>("Font/SUIT-otf/SUIT-Bold SDF");
-                if (cachedFont == null)
-                    cachedFont = TMP_Settings.defaultFontAsset;
-            }
-
-            return cachedFont;
+                cachedFont = CreateGameFont("Font/Maplestory/Maplestory Light", "JumpDash MapleStory Light");
+            return cachedFont != null ? cachedFont : TMP_Settings.defaultFontAsset;
         }
+    }
+
+    public static TMP_FontAsset BoldFont
+    {
+        get
+        {
+            if (cachedBoldFont == null)
+                cachedBoldFont = CreateGameFont("Font/Maplestory/Maplestory Bold", "JumpDash MapleStory Bold");
+            return cachedBoldFont != null ? cachedBoldFont : Font;
+        }
+    }
+
+    private static TMP_FontAsset CreateGameFont(string resource, string assetName)
+    {
+        UnityEngine.Font source = Resources.Load<UnityEngine.Font>(resource);
+        if (source == null)
+        {
+            Debug.LogError("Missing JumpDash game font: Resources/" + resource);
+            return null;
+        }
+
+        TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(
+            source, 72, 9, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+        if (asset != null)
+            asset.name = assetName;
+        return asset;
+    }
+
+    public static void ApplyFontStyle(TMP_Text text, FontStyles style)
+    {
+        if (text == null)
+            return;
+
+        bool emphasis = (style & FontStyles.Bold) != 0;
+        text.font = emphasis ? BoldFont : Font;
+        // Use the real bold drawing rather than artificially thickening the glyph.
+        text.fontStyle = emphasis ? style & ~FontStyles.Bold : style;
+    }
+
+    public static void RefreshFontStyle(TMP_Text text)
+    {
+        if (text == null)
+            return;
+
+        FontStyles style = text.fontStyle;
+        bool emphasis = text.font == BoldFont ||
+            (text.font != null && text.font.faceInfo.styleName.IndexOf("Bold",
+                System.StringComparison.OrdinalIgnoreCase) >= 0);
+        if (emphasis)
+            style |= FontStyles.Bold;
+        ApplyFontStyle(text, style);
     }
 
     public static void ConfigureCanvas(Canvas canvas)
@@ -93,10 +148,10 @@ public static class SnowUIFactory
     {
         GameObject textObject = CreateUIObject(objectName, parent, typeof(TextMeshProUGUI));
         TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
-        text.text = content;
-        text.font = Font;
+        text.text = GameLocalization.Translate(content);
+        ApplyFontStyle(text, style);
         text.fontSize = size;
-        text.fontStyle = style;
+
         text.color = color;
         text.alignment = alignment;
         text.textWrappingMode = TextWrappingModes.NoWrap;
@@ -152,6 +207,7 @@ public static class SnowUIFactory
             FontStyles.Bold);
         SetStretch(buttonText.rectTransform);
 
+        button.onClick.AddListener(delegate { GameSfx.Play("sfx_ui_click", 0.48f); });
         if (onClick != null)
             button.onClick.AddListener(onClick);
 

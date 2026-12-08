@@ -1,0 +1,19 @@
+{
+  "music_piano_classical.wav": {
+    "seconds": 51.2,
+    "sample_rate": 44100,
+    "channels": 2,
+    "rms": 0.136984284160725,
+    "peak": 0.83001708984375,
+    "sha256": "a945955d5c6f1c9c8b0530007d096b8fbe92e5ddcda47c8207aa75dc752bcb73",
+    "loop_boundary_delta": 0.0
+  },
+  "sfx_coin.wav": {
+    "seconds": 0.14,
+    "sample_rate": 44100,
+    "channels": 2,
+    "rms": 0.16823398923627533,
+    "peak": 0.67999267578125,
+    "sha256": "836b4cbeb164685901b0967f5069fff80cad1494369a58e1f8fdba8efaee3c23"
+  }
+}

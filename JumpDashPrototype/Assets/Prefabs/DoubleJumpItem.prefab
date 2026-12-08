@@ -142,4 +142,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DoubleJumpItem
   rotateSpeed: 120
-  pickupSound: {fileID: 8300000, guid: 82ee4a2f4f425c04eaa7bf4c3004569e, type: 3}

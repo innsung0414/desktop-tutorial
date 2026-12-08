@@ -7,6 +7,7 @@ public sealed class PauseMenu : MonoBehaviour
 {
     private const string VolumePreference = "JumpDash.MasterVolume";
     private const string FullscreenPreference = "JumpDash.Fullscreen";
+    public static float SavedMasterVolume => Mathf.Clamp01(PlayerPrefs.GetFloat(VolumePreference, AudioListener.volume));
 
     private GameManager gameManager;
     private GameObject overlayBackdrop;
@@ -14,6 +15,7 @@ public sealed class PauseMenu : MonoBehaviour
     private GameObject settingsPage;
     private TextMeshProUGUI volumeValue;
     private float previousTimeScale = 1f;
+    private float nextVolumeFeedbackTime;
     private bool isPaused;
     private bool isReady;
 
@@ -22,8 +24,7 @@ public sealed class PauseMenu : MonoBehaviour
         gameManager = GetComponent<GameManager>();
         BuildMenu();
 
-        float volume = PlayerPrefs.GetFloat(VolumePreference, AudioListener.volume);
-        ApplyMasterVolume(volume);
+        ApplyMasterVolume(SavedMasterVolume);
 
         bool fullscreen = PlayerPrefs.GetInt(FullscreenPreference, Screen.fullScreen ? 1 : 0) == 1;
         ApplyFullscreen(fullscreen, false);
@@ -40,14 +41,21 @@ public sealed class PauseMenu : MonoBehaviour
 
         if (isPaused && settingsPage.activeSelf)
         {
+            GameSfx.Play("sfx_ui_back", 0.48f);
             ShowPausePage();
             return;
         }
 
         if (isPaused)
+        {
+            GameSfx.Play("sfx_ui_back", 0.48f);
             ResumeGame();
+        }
         else
+        {
+            GameSfx.Play("sfx_ui_click", 0.48f);
             PauseGame();
+        }
     }
 
     private void BuildMenu()
@@ -94,7 +102,7 @@ public sealed class PauseMenu : MonoBehaviour
             52f, SnowUIFactory.Ice, TextAlignmentOptions.Center,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
             new Vector2(680f, 70f), new Vector2(0f, -78f), FontStyles.Bold);
-        heading.characterSpacing = 2f;
+        heading.characterSpacing = 0.5f;
 
         SnowUIFactory.CreateText(
             panel.transform, "PauseSubheading", "YOUR RIDE IS SAFELY ON HOLD",
@@ -145,7 +153,7 @@ public sealed class PauseMenu : MonoBehaviour
             48f, SnowUIFactory.Ice, TextAlignmentOptions.Center,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
             new Vector2(680f, 70f), new Vector2(0f, -78f), FontStyles.Bold);
-        heading.characterSpacing = 1.4f;
+        heading.characterSpacing = 0.4f;
 
         SnowUIFactory.CreateText(
             panel.transform, "SettingsSubheading", "CHANGES ARE SAVED AUTOMATICALLY",
@@ -168,6 +176,11 @@ public sealed class PauseMenu : MonoBehaviour
             new Vector2(200f, 36f), new Vector2(0f, 77f), FontStyles.Bold);
 
         CreateFullscreenToggle(panel.transform);
+        SnowUIFactory.CreateButton(
+            panel.transform, "LanguageButton", "LANGUAGE  ENGLISH",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(500f, 58f), new Vector2(0f, -94f),
+            GameLocalization.ToggleLanguage);
 
         SnowUIFactory.CreateText(
             panel.transform, "SettingsControlHint", "SPACE  JUMP     TAB  DASH     ESC  BACK",
@@ -321,6 +334,12 @@ public sealed class PauseMenu : MonoBehaviour
         PlayerPrefs.SetFloat(VolumePreference, volume);
         if (volumeValue != null)
             volumeValue.text = Mathf.RoundToInt(volume * 100f) + "%";
+
+        if (isReady && Time.unscaledTime >= nextVolumeFeedbackTime)
+        {
+            GameSfx.Play("sfx_ui_click", 0.2f);
+            nextVolumeFeedbackTime = Time.unscaledTime + 0.12f;
+        }
     }
 
     private static void ApplyFullscreen(bool fullscreen, bool savePreference)
@@ -332,6 +351,7 @@ public sealed class PauseMenu : MonoBehaviour
 
         PlayerPrefs.SetInt(FullscreenPreference, fullscreen ? 1 : 0);
         PlayerPrefs.Save();
+        GameSfx.Play("sfx_ui_confirm", 0.35f);
     }
 
     private void ReturnToTitle()
@@ -368,4 +388,3 @@ public sealed class PauseMenu : MonoBehaviour
             Time.timeScale = 1f;
     }
 }
-

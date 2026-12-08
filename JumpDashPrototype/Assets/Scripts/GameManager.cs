@@ -13,8 +13,8 @@ public class GameManager : MonoBehaviour
     public GameObject gameOverPanel;
 
     private float score;
-    private float bestScore;
-    private int lastDisplayedSecond = -1;
+    private int bestScorePoints;
+    private int lastDisplayedScore = -1;
     private TextMeshProUGUI gameOverScoreText;
     private TextMeshProUGUI gameOverBestText;
     private TextMeshProUGUI newRecordText;
@@ -22,8 +22,29 @@ public class GameManager : MonoBehaviour
     private TextMeshProUGUI recordSaveStatusText;
     private TMP_Text gameOverTitle;
     private TextMeshProUGUI speedValueText;
+    private TextMeshProUGUI powerupStatusText;
+    private TextMeshProUGUI jumpStatusText;
+    private Image jumpBar;
+    private string jumpHudLabel;
+    private TextMeshProUGUI flowHudText;
+    private TextMeshProUGUI survivalTimeText;
+    private TextMeshProUGUI nearMissToastText;
+    private CanvasGroup nearMissToastGroup;
+    private RectTransform nearMissToastRect;
+    private int nearMissCombo;
+    private int nearMissBonus;
+    private int coinBonusPoints;
+    private int pickupToastCoins;
+    private bool showingPickup;
+    private float nearMissComboRemaining;
+    private float nearMissToastRemaining;
+    private const int MaxNearMissCombo = 5;
+    private const float NearMissComboWindow = 2.5f;
+    private const float NearMissToastDuration = 0.9f;
     private TMP_InputField nicknameInput;
     private Button submitRecordButton;
+    private Image restartGlow;
+    private TMP_Text restartButtonLabel;
     private TMP_Text restartHint;
     private readonly Image[] leaderboardRowBackgrounds = new Image[ArcadeLeaderboard.MaxEntries];
     private readonly TextMeshProUGUI[] leaderboardRankTexts = new TextMeshProUGUI[ArcadeLeaderboard.MaxEntries];
@@ -32,7 +53,10 @@ public class GameManager : MonoBehaviour
     private List<ArcadeLeaderboard.ScoreEntry> leaderboardEntries;
     private PlayerController playerController;
     private float nextSpeedRefreshTime;
-    private int pendingScoreSeconds;
+    private float nextScoreRefreshTime;
+    private int lastDisplayedSecond = -1;
+    private int pendingScorePoints;
+    private int pendingSurvivalSeconds;
     private int pendingLeaderboardRank;
     private bool isRestarting;
     private bool waitingForNickname;
@@ -42,10 +66,13 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
+        if (!TitleManager.IsAttractMode)
+            GameMusic.PlayRide();
         Time.timeScale = 1f;
         score = 0f;
+        coinBonusPoints = 0;
         leaderboardEntries = ArcadeLeaderboard.Load();
-        bestScore = ArcadeLeaderboard.BestScoreSeconds(leaderboardEntries);
+        bestScorePoints = ArcadeLeaderboard.BestScorePoints(leaderboardEntries);
         playerController = FindFirstObjectByType<PlayerController>();
 
         Canvas canvas = scoreText != null ? scoreText.canvas : FindFirstObjectByType<Canvas>();
@@ -80,20 +107,40 @@ public class GameManager : MonoBehaviour
         if (!IsGameOver)
         {
             score += Time.deltaTime;
+            GameMusic.SetRunTime(score);
             RefreshScoreText(false);
             RefreshSpeedText(false);
+            UpdateNearMissFeedback();
             return;
+        }
+
+        if (restartGlow != null)
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.6f);
+            restartGlow.color = new Color(1f, 0.72f, 0.24f, Mathf.Lerp(0.22f, 0.74f, pulse));
         }
 
         if (waitingForNickname)
         {
             if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                GameSfx.Play("sfx_ui_confirm", 0.48f);
                 RestartGame();
+            }
             return;
         }
 
         if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Escape))
+        {
+            GameSfx.Play("sfx_ui_confirm", 0.48f);
             RestartGame();
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (!IsGameOver)
+            UpdateJumpHud();
     }
 
     public void GameOver()
@@ -102,29 +149,31 @@ public class GameManager : MonoBehaviour
             return;
 
         IsGameOver = true;
-        pendingScoreSeconds = Mathf.Max(0, Mathf.FloorToInt(score));
+        HideNearMissToast();
+        pendingSurvivalSeconds = Mathf.Max(0, Mathf.FloorToInt(score));
+        pendingScorePoints = Mathf.Max(0, Mathf.FloorToInt(score * ArcadeLeaderboard.PointsPerSecond)) + nearMissBonus + coinBonusPoints;
         leaderboardEntries = ArcadeLeaderboard.Load();
-        pendingLeaderboardRank = ArcadeLeaderboard.GetQualifyingRank(pendingScoreSeconds, leaderboardEntries);
-        bestScore = ArcadeLeaderboard.BestScoreSeconds(leaderboardEntries);
+        pendingLeaderboardRank = ArcadeLeaderboard.GetQualifyingRank(pendingScorePoints, leaderboardEntries);
+        bestScorePoints = ArcadeLeaderboard.BestScorePoints(leaderboardEntries);
         waitingForNickname = pendingLeaderboardRank > 0;
         scoreWasSaved = false;
 
         RefreshScoreText(true);
         RefreshSpeedText(true);
         if (gameOverScoreText != null)
-            gameOverScoreText.text = "TIME SURVIVED   " + FormatDuration(score);
+            gameOverScoreText.text = GameLocalization.Translate("TOTAL SCORE   " + FormatPoints(pendingScorePoints) + "\nTIME SURVIVED   " + FormatDuration(score) + "\nFLOW BONUS   " + FormatPoints(nearMissBonus) + "\nCOIN BONUS   " + FormatPoints(coinBonusPoints));
         if (gameOverBestText != null)
-            gameOverBestText.text = "ARCADE BEST   " + FormatDuration(bestScore);
+            gameOverBestText.text = GameLocalization.Translate("ARCADE BEST SCORE   " + FormatPoints(bestScorePoints));
         if (newRecordText != null)
         {
-            newRecordText.text = "NEW ARCADE RECORD!";
+            newRecordText.text = GameLocalization.Translate("NEW ARCADE RECORD!");
             newRecordText.gameObject.SetActive(waitingForNickname && pendingLeaderboardRank == 1);
         }
         if (leaderboardPromptText != null)
         {
-            leaderboardPromptText.text = waitingForNickname
+            leaderboardPromptText.text = GameLocalization.Translate(waitingForNickname
                 ? "ENTER A NICKNAME TO SAVE AS #" + pendingLeaderboardRank
-                : "ONLY THE TOP FIVE RUNS ARE KEPT";
+                : "ONLY THE TOP FIVE RUNS ARE KEPT");
             leaderboardPromptText.color = waitingForNickname ? SnowUIFactory.Cyan : SnowUIFactory.MutedIce;
         }
         if (nicknameInput != null)
@@ -147,6 +196,7 @@ public class GameManager : MonoBehaviour
         SetRestartHint(waitingForNickname
             ? "ENTER SAVES   /   ESC SKIPS"
             : "PRESS R OR CLICK TO RIDE AGAIN");
+        RefreshRestartLabel();
         if (gameOverPanel != null)
         {
             gameOverPanel.SetActive(true);
@@ -172,9 +222,10 @@ public class GameManager : MonoBehaviour
         string nickname = nicknameInput.text.Trim();
         if (nickname.Length == 0)
         {
+            GameSfx.Play("sfx_ui_error", 0.55f);
             if (recordSaveStatusText != null)
             {
-                recordSaveStatusText.text = "TYPE A NICKNAME BEFORE SAVING";
+                recordSaveStatusText.text = GameLocalization.Translate("TYPE A NICKNAME BEFORE SAVING");
                 recordSaveStatusText.color = new Color(1f, 0.69f, 0.35f, 1f);
             }
             nicknameInput.ActivateInputField();
@@ -182,14 +233,15 @@ public class GameManager : MonoBehaviour
         }
 
         int savedRank;
-        if (!ArcadeLeaderboard.Submit(nickname, pendingScoreSeconds, out savedRank))
+        if (!ArcadeLeaderboard.Submit(nickname, pendingScorePoints, pendingSurvivalSeconds, out savedRank))
         {
+            GameSfx.Play("sfx_ui_error", 0.55f);
             leaderboardEntries = ArcadeLeaderboard.Load();
             waitingForNickname = false;
             pendingLeaderboardRank = -1;
             if (leaderboardPromptText != null)
             {
-                leaderboardPromptText.text = "THIS RUN NO LONGER QUALIFIES FOR TOP 5";
+                leaderboardPromptText.text = GameLocalization.Translate("THIS RUN NO LONGER QUALIFIES FOR TOP 5");
                 leaderboardPromptText.color = SnowUIFactory.MutedIce;
             }
             if (nicknameInput != null)
@@ -197,24 +249,28 @@ public class GameManager : MonoBehaviour
             if (submitRecordButton != null)
                 submitRecordButton.gameObject.SetActive(false);
             RefreshLeaderboardRows(leaderboardEntries, 0);
+            SetRestartHint("PRESS R OR CLICK TO RIDE AGAIN");
+            RefreshRestartLabel();
             return;
         }
 
+        GameSfx.Play("sfx_ui_confirm", 0.62f);
         scoreWasSaved = true;
         waitingForNickname = false;
         leaderboardEntries = ArcadeLeaderboard.Load();
-        bestScore = ArcadeLeaderboard.BestScoreSeconds(leaderboardEntries);
+        bestScorePoints = ArcadeLeaderboard.BestScorePoints(leaderboardEntries);
         RefreshScoreText(true);
         if (gameOverBestText != null)
-            gameOverBestText.text = "ARCADE BEST   " + FormatDuration(bestScore);
+            gameOverBestText.text = GameLocalization.Translate("ARCADE BEST SCORE   " + FormatPoints(bestScorePoints));
         if (leaderboardPromptText != null)
         {
-            leaderboardPromptText.text = "SAVED TO LOCAL TOP 5  •  RANK #" + savedRank;
+            leaderboardPromptText.text = GameLocalization.Translate("SAVED TO LOCAL TOP 5  •  RANK #" + savedRank);
             leaderboardPromptText.color = SnowUIFactory.Cyan;
         }
         if (recordSaveStatusText != null)
-            recordSaveStatusText.text = "THANKS, " + nickname.ToUpperInvariant();
+            recordSaveStatusText.text = GameLocalization.Translate("THANKS, " + nickname.ToUpperInvariant());
         SetRestartHint("PRESS R OR CLICK TO RIDE AGAIN");
+        RefreshRestartLabel();
         if (nicknameInput != null)
             nicknameInput.interactable = false;
         if (submitRecordButton != null)
@@ -234,15 +290,23 @@ public class GameManager : MonoBehaviour
 
     private void RefreshScoreText(bool force)
     {
-        int displayedSecond = Mathf.FloorToInt(score);
-        if (!force && displayedSecond == lastDisplayedSecond)
+        if (!force && Time.time < nextScoreRefreshTime)
             return;
 
-        lastDisplayedSecond = displayedSecond;
+        nextScoreRefreshTime = Time.time + .1f;
+        int displayedScore = CurrentScorePoints();
+        if (!force && displayedScore == lastDisplayedScore)
+            return;
+
+        lastDisplayedScore = displayedScore;
         if (scoreText != null)
-            scoreText.text = "TIME   " + FormatDuration(score);
-        if (bestScoreText != null)
-            bestScoreText.text = "BEST   " + FormatDuration(bestScore);
+            scoreText.text = GameLocalization.Translate("SCORE   " + FormatPoints(displayedScore));
+        int displayedSecond = Mathf.FloorToInt(score);
+        if (survivalTimeText != null && (force || displayedSecond != lastDisplayedSecond))
+            survivalTimeText.text = GameLocalization.Translate("TIME   " + FormatDuration(score));
+        lastDisplayedSecond = displayedSecond;
+        if (force && bestScoreText != null)
+            bestScoreText.text = GameLocalization.Translate("BEST SCORE   " + FormatPoints(bestScorePoints));
     }
 
     private void ConfigureHud(Canvas canvas)
@@ -258,7 +322,7 @@ public class GameManager : MonoBehaviour
                 "ScoreCard",
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
-                new Vector2(350f, 126f),
+                new Vector2(350f, 188f),
                 new Vector2(28f, -28f),
                 SnowUIFactory.Navy);
             scoreCard.transform.SetAsFirstSibling();
@@ -270,9 +334,9 @@ public class GameManager : MonoBehaviour
                     scoreText.rectTransform,
                     new Vector2(0f, 1f),
                     new Vector2(0f, 1f),
-                    new Vector2(306f, 55f),
-                    new Vector2(25f, -16f));
-                StyleText(scoreText, 39f, SnowUIFactory.Ice, TextAlignmentOptions.Left);
+                    new Vector2(306f, 52f),
+                    new Vector2(25f, -14f));
+                StyleText(scoreText, 36f, SnowUIFactory.Ice, TextAlignmentOptions.Left, FontStyles.Bold);
             }
 
             if (bestScoreText != null)
@@ -283,9 +347,34 @@ public class GameManager : MonoBehaviour
                     new Vector2(0f, 1f),
                     new Vector2(0f, 1f),
                     new Vector2(306f, 38f),
-                    new Vector2(27f, -78f));
-                StyleText(bestScoreText, 23f, SnowUIFactory.MutedIce, TextAlignmentOptions.Left);
+                    new Vector2(27f, -104f));
+                StyleText(bestScoreText, 20f, SnowUIFactory.MutedIce, TextAlignmentOptions.Left);
             }
+            survivalTimeText = SnowUIFactory.CreateText(
+                scoreCard.transform,
+                "SurvivalTimeText",
+                "TIME   00:00",
+                22f,
+                SnowUIFactory.MutedIce,
+                TextAlignmentOptions.Left,
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(306f, 30f),
+                new Vector2(27f, -67f),
+                FontStyles.Bold);
+            flowHudText = SnowUIFactory.CreateText(
+                scoreCard.transform,
+                "FlowBonusText",
+                "FLOW x0   BONUS 0   COIN +0",
+                16f,
+                SnowUIFactory.Cyan,
+                TextAlignmentOptions.Left,
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(306f, 30f),
+                new Vector2(27f, -148f),
+                FontStyles.Bold);
+            flowHudText.characterSpacing = 0f;
         }
 
         PlayerController player = FindFirstObjectByType<PlayerController>();
@@ -299,12 +388,12 @@ public class GameManager : MonoBehaviour
                 "DoubleJumpCard",
                 new Vector2(1f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(350f, 92f),
+                new Vector2(350f, 132f),
                 new Vector2(-28f, -28f),
                 SnowUIFactory.Navy);
 
             Image itemIcon = SnowUIFactory.CreateImage(jumpCard.transform, "DoubleJumpIcon");
-            itemIcon.sprite = Resources.Load<Sprite>("JumpDashUI/double_jump_item");
+            itemIcon.sprite = PowerupIconFactory.Get(RunPowerupType.DoubleJump);
             itemIcon.preserveAspect = true;
             SnowUIFactory.SetRect(
                 itemIcon.rectTransform,
@@ -322,13 +411,190 @@ public class GameManager : MonoBehaviour
                 new Vector2(0f, 1f),
                 new Vector2(250f, 58f),
                 new Vector2(91f, -19f));
-            StyleText(jumpText, 24f, SnowUIFactory.Ice, TextAlignmentOptions.Left);
+            StyleText(jumpText, 24f, SnowUIFactory.Ice, TextAlignmentOptions.Left, FontStyles.Bold);
+            powerupStatusText = SnowUIFactory.CreateText(
+                jumpCard.transform,
+                "ActivePowerupText",
+                "SHIELD READY",
+                18f,
+                SnowUIFactory.Cyan,
+                TextAlignmentOptions.Left,
+                new Vector2(0f, 0f),
+                new Vector2(0f, 0f),
+                new Vector2(306f, 26f),
+                new Vector2(22f, 12f),
+                FontStyles.Bold);
+            powerupStatusText.characterSpacing = 0.2f;
+            powerupStatusText.gameObject.SetActive(false);
         }
 
         ConfigureDashHud(canvasRoot);
+        ConfigureJumpHud(canvasRoot);
         ConfigureRideSpeedHud(canvasRoot);
+        ConfigureNearMissToast(canvasRoot);
     }
 
+    public void SetPowerupStatus(string message, Color color)
+    {
+        if (powerupStatusText == null)
+            return;
+
+        bool visible = !string.IsNullOrEmpty(message);
+        powerupStatusText.gameObject.SetActive(visible);
+        if (!visible)
+            return;
+
+        powerupStatusText.text = GameLocalization.Translate(message);
+        powerupStatusText.color = color;
+    }
+
+    public void AwardCoinBonus(int points)
+    {
+        if (IsGameOver || TitleManager.IsAttractMode)
+            return;
+
+        int awarded = Mathf.Max(0, points);
+        if (awarded == 0)
+            return;
+
+        coinBonusPoints += awarded;
+        RefreshScoreText(true);
+        RefreshNearMissHud();
+        pickupToastCoins += awarded;
+        ShowRunToast("COIN +" + pickupToastCoins, new Color(1f, .8f, .23f), true);
+    }
+
+    public void ShowPickupFeedback(RunPowerupType type)
+    {
+        pickupToastCoins = 0;
+        string label = type switch
+        {
+            RunPowerupType.DoubleJump => "DOUBLE JUMP PICKED UP",
+            RunPowerupType.Shield => "SHIELD PICKED UP",
+            _ => "BOOST PICKED UP"
+        };
+        ShowRunToast(label, SnowUIFactory.Ice, true);
+    }
+
+    public void ShowBoostEnded()
+    {
+        RefreshSpeedText(true);
+        pickupToastCoins = 0;
+        ShowRunToast("BOOST ENDED", new Color(1f, 0.83f, 0.45f), true);
+    }
+
+    public void RegisterNearMiss()
+    {
+        if (IsGameOver || TitleManager.IsAttractMode)
+            return;
+
+        nearMissCombo = nearMissComboRemaining > 0f
+            ? Mathf.Min(MaxNearMissCombo, nearMissCombo + 1)
+            : 1;
+        nearMissComboRemaining = NearMissComboWindow;
+
+        int awardedBonus = 100 * nearMissCombo;
+        nearMissBonus += awardedBonus;
+        RefreshScoreText(true);
+        GameSfx.Play("sfx_nearmiss", nearMissCombo >= MaxNearMissCombo ? 0.62f : 0.44f);
+        RefreshNearMissHud();
+
+        if (!showingPickup)
+            ShowRunToast(nearMissCombo > 1 ? "FLOW x" + nearMissCombo + "   +" + awardedBonus
+                : "NEAR MISS   +" + awardedBonus, SnowUIFactory.Cyan, false);
+    }
+
+    private void ShowRunToast(string label, Color color, bool isPickup)
+    {
+        if (nearMissToastGroup == null || nearMissToastText == null)
+            return;
+
+        showingPickup = isPickup;
+        nearMissToastText.text = GameLocalization.Translate(label);
+        nearMissToastText.color = color;
+        nearMissToastGroup.gameObject.SetActive(true);
+        nearMissToastGroup.alpha = 1f;
+        nearMissToastRemaining = isPickup ? 1.45f : NearMissToastDuration;
+        nearMissToastRect.localScale = Vector3.one;
+    }
+
+    private void UpdateNearMissFeedback()
+    {
+        if (nearMissComboRemaining > 0f)
+        {
+            nearMissComboRemaining = Mathf.Max(0f, nearMissComboRemaining - Time.deltaTime);
+            if (nearMissComboRemaining <= 0f && nearMissCombo != 0)
+            {
+                nearMissCombo = 0;
+                RefreshNearMissHud();
+            }
+        }
+
+        if (nearMissToastGroup == null || !nearMissToastGroup.gameObject.activeSelf)
+            return;
+
+        nearMissToastRemaining -= Time.deltaTime;
+        float elapsed = 1f - Mathf.Clamp01(nearMissToastRemaining / (showingPickup ? 1.45f : NearMissToastDuration));
+        nearMissToastGroup.alpha = 1f - Mathf.SmoothStep(0.35f, 1f, elapsed);
+        nearMissToastRect.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, Mathf.Clamp01(elapsed * 4f));
+
+        if (nearMissToastRemaining <= 0f)
+            HideNearMissToast();
+    }
+
+    private void RefreshNearMissHud()
+    {
+        if (flowHudText == null)
+            return;
+
+        flowHudText.text = GameLocalization.Translate("FLOW x" + nearMissCombo + "   BONUS " + nearMissBonus.ToString("N0") + "   COIN +" + coinBonusPoints.ToString("N0"));
+    }
+
+    private void HideNearMissToast()
+    {
+        showingPickup = false;
+        pickupToastCoins = 0;
+        if (nearMissToastGroup == null)
+            return;
+
+        nearMissToastGroup.alpha = 0f;
+        nearMissToastGroup.gameObject.SetActive(false);
+    }
+
+    private void ConfigureNearMissToast(Transform canvasRoot)
+    {
+        if (canvasRoot == null)
+            return;
+
+        Image toastCard = SnowUIFactory.CreatePanel(
+            canvasRoot,
+            "NearMissToast",
+            new Vector2(0.26f, 0.5f),
+            new Vector2(0.5f, 0.5f),
+            new Vector2(430f, 70f),
+            new Vector2(0f, 28f),
+            new Color(SnowUIFactory.Navy.r, SnowUIFactory.Navy.g, SnowUIFactory.Navy.b, 0.94f));
+        nearMissToastGroup = toastCard.gameObject.AddComponent<CanvasGroup>();
+        nearMissToastGroup.alpha = 0f;
+        nearMissToastGroup.interactable = false;
+        nearMissToastGroup.blocksRaycasts = false;
+        nearMissToastRect = toastCard.rectTransform;
+
+        nearMissToastText = SnowUIFactory.CreateText(
+            toastCard.transform,
+            "NearMissToastLabel",
+            "NEAR MISS   +100",
+            24f,
+            SnowUIFactory.Cyan,
+            TextAlignmentOptions.Center,
+            new Vector2(0.5f, 0.5f),
+            new Vector2(0.5f, 0.5f),
+            new Vector2(400f, 52f),
+            Vector2.zero,
+            FontStyles.Bold);
+        nearMissToastText.characterSpacing = 0.3f;
+        toastCard.gameObject.SetActive(false);
+    }
     private void ConfigureRideSpeedHud(Transform canvasRoot)
     {
         if (canvasRoot == null)
@@ -355,7 +621,7 @@ public class GameManager : MonoBehaviour
             new Vector2(204f, 28f),
             new Vector2(0f, -10f),
             FontStyles.Bold);
-        label.characterSpacing = 1.3f;
+        label.characterSpacing = 0.35f;
 
         speedValueText = SnowUIFactory.CreateText(
             speedCard.transform,
@@ -378,8 +644,8 @@ public class GameManager : MonoBehaviour
             return;
 
         nextSpeedRefreshTime = Time.unscaledTime + 0.1f;
-        float speed = playerController != null ? playerController.moveSpeed : 5f;
-        speedValueText.text = (speed / 5f).ToString("0.0") + "x";
+        float multiplier = playerController != null ? playerController.CurrentRunSpeed / playerController.StartingMoveSpeed : 1f;
+        speedValueText.text = multiplier.ToString("0.0") + "x";
     }
 
     private void ConfigureDashHud(Transform canvasRoot)
@@ -388,81 +654,91 @@ public class GameManager : MonoBehaviour
         if (dashUI == null || dashUI.dashBar == null)
             return;
 
-        Image dashCard = SnowUIFactory.CreatePanel(
-            canvasRoot,
-            "DashStatusCard",
-            Vector2.zero,
-            Vector2.zero,
-            new Vector2(410f, 106f),
-            new Vector2(30f, 30f),
-            SnowUIFactory.Navy);
-
-        TextMeshProUGUI status = SnowUIFactory.CreateText(
-            dashCard.transform,
-            "DashStatusText",
-            "DASH READY",
-            19f,
-            SnowUIFactory.Cyan,
-            TextAlignmentOptions.Left,
-            new Vector2(0f, 1f),
-            new Vector2(0f, 1f),
-            new Vector2(250f, 35f),
-            new Vector2(24f, -15f),
-            FontStyles.Bold);
-        status.characterSpacing = 1f;
+        Transform card = CreateActionCard(canvasRoot, "Dash", "DASH READY", "TAB", false, out var status);
         dashUI.statusText = status;
 
-        Image tabKey = SnowUIFactory.CreatePanel(
-            dashCard.transform,
-            "DashKey",
-            new Vector2(1f, 1f),
-            new Vector2(1f, 1f),
-            new Vector2(70f, 34f),
-            new Vector2(-22f, -14f),
-            new Color(0.18f, 0.4f, 0.53f, 0.86f));
-        SnowUIFactory.CreateText(
-            tabKey.transform,
-            "DashKeyLabel",
-            "TAB",
-            17f,
-            SnowUIFactory.Ice,
-            TextAlignmentOptions.Center,
-            new Vector2(0.5f, 0.5f),
-            new Vector2(0.5f, 0.5f),
-            new Vector2(66f, 30f),
-            Vector2.zero,
-            FontStyles.Bold);
-
         Image background = GameObject.Find("DashCooldownBar_Background")?.GetComponent<Image>();
+        ConfigureActionBar(card, background, dashUI.dashBar);
+    }
+
+    private void ConfigureJumpHud(Transform canvasRoot)
+    {
+        if (playerController == null)
+            return;
+
+        Transform card = CreateActionCard(canvasRoot, "Jump", "JUMP READY", "SPACE", true, out jumpStatusText);
+        Image background = SnowUIFactory.CreateImage(card, "JumpCooldownBar_Background");
+        jumpBar = SnowUIFactory.CreateImage(card, "JumpCooldownBar");
+        ConfigureActionBar(card, background, jumpBar);
+    }
+
+    private static Transform CreateActionCard(Transform parent, string name, string initialStatus, string key,
+        bool onRight, out TextMeshProUGUI status)
+    {
+        Vector2 anchor = onRight ? Vector2.right : Vector2.zero;
+        var card = SnowUIFactory.CreatePanel(
+            parent, name + "StatusCard", anchor, anchor, new Vector2(410f, 106f),
+            new Vector2(onRight ? -30f : 30f, 30f), SnowUIFactory.Navy).transform;
+
+        status = SnowUIFactory.CreateText(
+            card, name + "StatusText", initialStatus, 19f, SnowUIFactory.Cyan, TextAlignmentOptions.Left,
+            Vector2.up, Vector2.up, new Vector2(250f, 35f), new Vector2(24f, -15f), FontStyles.Bold);
+        status.characterSpacing = 0.3f;
+
+        float keyWidth = key == "SPACE" ? 94f : 70f;
+        Image keyCap = SnowUIFactory.CreatePanel(
+            card, name + "Key", Vector2.one, Vector2.one, new Vector2(keyWidth, 34f),
+            new Vector2(-22f, -14f), new Color(0.18f, 0.4f, 0.53f, 0.86f));
+        SnowUIFactory.CreateText(
+            keyCap.transform, name + "KeyLabel", key, 17f, SnowUIFactory.Ice, TextAlignmentOptions.Center,
+            Vector2.one * .5f, Vector2.one * .5f, new Vector2(keyWidth - 4f, 30f), Vector2.zero, FontStyles.Bold);
+        return card;
+    }
+
+    private static void ConfigureActionBar(Transform card, Image background, Image fill)
+    {
         if (background != null)
         {
-            background.transform.SetParent(dashCard.transform, false);
+            background.transform.SetParent(card, false);
             background.sprite = SnowUIFactory.RoundedSprite;
             background.type = Image.Type.Sliced;
             background.color = new Color(0.11f, 0.22f, 0.32f, 1f);
             background.raycastTarget = false;
-            SnowUIFactory.SetRect(
-                background.rectTransform,
-                Vector2.zero,
-                Vector2.zero,
-                new Vector2(360f, 17f),
-                new Vector2(24f, 21f));
+            SnowUIFactory.SetRect(background.rectTransform, Vector2.zero, Vector2.zero,
+                new Vector2(360f, 17f), new Vector2(24f, 21f));
         }
 
-        Image fill = dashUI.dashBar;
-        fill.transform.SetParent(dashCard.transform, false);
+        fill.transform.SetParent(card, false);
         fill.sprite = SnowUIFactory.RoundedSprite;
         fill.type = Image.Type.Filled;
         fill.fillMethod = Image.FillMethod.Horizontal;
         fill.fillOrigin = (int)Image.OriginHorizontal.Left;
         fill.color = SnowUIFactory.Cyan;
         fill.raycastTarget = false;
-        SnowUIFactory.SetRect(
-            fill.rectTransform,
-            Vector2.zero,
-            Vector2.zero,
-            new Vector2(360f, 17f),
-            new Vector2(24f, 21f));
+        SnowUIFactory.SetRect(fill.rectTransform, Vector2.zero, Vector2.zero,
+            new Vector2(360f, 17f), new Vector2(24f, 21f));
+    }
+
+    private void UpdateJumpHud()
+    {
+        if (jumpBar == null || playerController == null)
+            return;
+
+        bool groundReady = playerController.CanGroundJump;
+        bool airReady = playerController.CanAirJump;
+        jumpBar.fillAmount = groundReady || airReady ? 1f : playerController.JumpRecoveryProgress;
+
+        string label = groundReady ? "JUMP READY"
+            : airReady ? "DOUBLE JUMP READY"
+            : playerController.IsGroundedForVisuals ? "WAITING FOR DASH" : "WAITING FOR LANDING";
+        if (label == jumpHudLabel)
+            return;
+
+        jumpHudLabel = label;
+        jumpStatusText.text = GameLocalization.Translate(label);
+        Color color = airReady ? new Color(1f, .82f, .40f) : groundReady ? SnowUIFactory.Cyan : SnowUIFactory.MutedIce;
+        jumpBar.color = color;
+        jumpStatusText.color = color;
     }
 
     private void ConfigureGameOverUI(Canvas canvas)
@@ -528,33 +804,33 @@ public class GameManager : MonoBehaviour
                 new Vector2(0.5f, 1f),
                 new Vector2(980f, 74f),
                 new Vector2(0f, -24f));
-            gameOverTitle.text = "RUN OVER";
-            StyleText(gameOverTitle, 55f, SnowUIFactory.Ice, TextAlignmentOptions.Center);
+            gameOverTitle.text = GameLocalization.Translate("RUN OVER");
+            StyleText(gameOverTitle, 55f, SnowUIFactory.Ice, TextAlignmentOptions.Center, FontStyles.Bold);
         }
 
         gameOverScoreText = SnowUIFactory.CreateText(
             resultColumn.transform,
             "RunTimeResult",
-            "TIME SURVIVED   00:00",
-            26f,
+            "TOTAL SCORE   0\nTIME SURVIVED   00:00\nFLOW BONUS   0\nCOIN BONUS   0",
+            19f,
             SnowUIFactory.Cyan,
             TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
-            new Vector2(430f, 44f),
-            new Vector2(0f, 166f),
+            new Vector2(430f, 100f),
+            new Vector2(0f, 180f),
             FontStyles.Bold);
         gameOverBestText = SnowUIFactory.CreateText(
             resultColumn.transform,
             "RunBestResult",
-            "ARCADE BEST   00:00",
+            "ARCADE BEST SCORE   0",
             22f,
             SnowUIFactory.Ice,
             TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
-            new Vector2(430f, 40f),
-            new Vector2(0f, 117f),
+            new Vector2(430f, 36f),
+            new Vector2(0f, 105f),
             FontStyles.Normal);
         newRecordText = SnowUIFactory.CreateText(
             resultColumn.transform,
@@ -565,8 +841,8 @@ public class GameManager : MonoBehaviour
             TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
-            new Vector2(430f, 32f),
-            new Vector2(0f, 75f),
+            new Vector2(430f, 28f),
+            new Vector2(0f, 70f),
             FontStyles.Bold);
         newRecordText.gameObject.SetActive(false);
 
@@ -579,8 +855,8 @@ public class GameManager : MonoBehaviour
             TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
-            new Vector2(430f, 32f),
-            new Vector2(0f, 35f),
+            new Vector2(430f, 28f),
+            new Vector2(0f, 32f),
             FontStyles.Bold);
 
         Image nicknameFieldImage = SnowUIFactory.CreatePanel(
@@ -641,19 +917,31 @@ public class GameManager : MonoBehaviour
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
             new Vector2(400f, 58f),
-            new Vector2(0f, -91f),
+            new Vector2(0f, -86f),
             SubmitLeaderboardScore);
         submitRecordButton.GetComponentInChildren<TextMeshProUGUI>().fontSize = 21f;
 
-        SnowUIFactory.CreateButton(
+        Vector2 restartPosition = new Vector2(0f, -159f);
+        restartGlow = SnowUIFactory.CreatePanel(resultColumn.transform, "RestartGlow",
+            Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(414f, 72f), restartPosition,
+            new Color(1f, 0.72f, 0.24f, 0.52f));
+        Button restartButton = SnowUIFactory.CreateButton(
             resultColumn.transform,
             "RestartButton",
             "SKIP  /  RIDE AGAIN",
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
             new Vector2(400f, 58f),
-            new Vector2(0f, -171f),
-            RestartGame).GetComponent<Image>().color = new Color(0.2f, 0.39f, 0.48f, 1f);
+            restartPosition,
+            RestartGame);
+        restartButton.targetGraphic.color = Color.white;
+        ColorBlock retryColors = restartButton.colors;
+        retryColors.normalColor = new Color(1f, 0.76f, 0.31f);
+        retryColors.highlightedColor = new Color(1f, 0.9f, 0.63f);
+        retryColors.selectedColor = retryColors.highlightedColor;
+        retryColors.pressedColor = new Color(0.93f, 0.61f, 0.19f);
+        restartButton.colors = retryColors;
+        restartButtonLabel = restartButton.GetComponentInChildren<TMP_Text>();
 
         recordSaveStatusText = SnowUIFactory.CreateText(
             resultColumn.transform,
@@ -664,8 +952,8 @@ public class GameManager : MonoBehaviour
             TextAlignmentOptions.Center,
             new Vector2(0.5f, 0f),
             new Vector2(0.5f, 0f),
-            new Vector2(430f, 25f),
-            new Vector2(0f, 31f),
+            new Vector2(430f, 22f),
+            new Vector2(0f, 28f),
             FontStyles.Bold);
 
         TextMeshProUGUI boardHeading = SnowUIFactory.CreateText(
@@ -680,12 +968,12 @@ public class GameManager : MonoBehaviour
             new Vector2(430f, 38f),
             new Vector2(24f, -22f),
             FontStyles.Bold);
-        boardHeading.characterSpacing = 1f;
+        boardHeading.characterSpacing = 0.35f;
         SnowUIFactory.CreateText(
             leaderboardPanel.transform,
             "GameOverTopFiveColumns",
-            "RANK                       RIDER                         TIME",
-            14f,
+            "RANK                       RIDER                         SCORE",
+            16f,
             SnowUIFactory.MutedIce,
             TextAlignmentOptions.Left,
             new Vector2(0f, 1f),
@@ -758,8 +1046,8 @@ public class GameManager : MonoBehaviour
                     new Vector2(0.5f, 0f),
                     new Vector2(430f, 22f),
                     new Vector2(0f, 7f));
-                restartHint.text = "ENTER SAVES   /   ESC SKIPS";
-                StyleText(restartHint, 14f, SnowUIFactory.MutedIce, TextAlignmentOptions.Center);
+                restartHint.text = GameLocalization.Translate("ENTER SAVES   /   ESC SKIPS");
+                StyleText(restartHint, 16f, SnowUIFactory.MutedIce, TextAlignmentOptions.Center, FontStyles.Bold);
             }
         }
 
@@ -777,7 +1065,7 @@ public class GameManager : MonoBehaviour
             if (leaderboardNameTexts[i] != null)
                 leaderboardNameTexts[i].text = hasEntry ? entries[i].nickname : "---";
             if (leaderboardScoreTexts[i] != null)
-                leaderboardScoreTexts[i].text = hasEntry ? FormatDuration(entries[i].scoreSeconds) : "--:--";
+                leaderboardScoreTexts[i].text = hasEntry ? FormatPoints(entries[i].scorePoints) : "---";
             if (leaderboardRowBackgrounds[i] != null)
             {
                 bool highlight = highlightedRank == i + 1;
@@ -794,10 +1082,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    private void RefreshRestartLabel()
+    {
+        if (restartButtonLabel != null)
+            restartButtonLabel.text = GameLocalization.Translate(waitingForNickname ? "SKIP  /  RIDE AGAIN" : "RIDE AGAIN   [R]");
+    }
+
     private void SetRestartHint(string message)
     {
         if (restartHint != null)
-            restartHint.text = message;
+            restartHint.text = GameLocalization.Translate(message);
     }
 
     private static TMP_Text FindText(Transform root, string objectName)
@@ -815,18 +1109,28 @@ public class GameManager : MonoBehaviour
         return null;
     }
 
-    private static void StyleText(TMP_Text text, float size, Color color, TextAlignmentOptions alignment)
+    private static void StyleText(TMP_Text text, float size, Color color, TextAlignmentOptions alignment, FontStyles fontStyle = FontStyles.Normal)
     {
         if (text == null)
             return;
 
-        text.font = SnowUIFactory.Font;
+        SnowUIFactory.ApplyFontStyle(text, fontStyle);
         text.fontSize = size;
-        text.fontStyle = FontStyles.Bold;
+
         text.color = color;
         text.alignment = alignment;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.raycastTarget = false;
+    }
+
+    private int CurrentScorePoints()
+    {
+        return Mathf.Max(0, Mathf.FloorToInt(score * ArcadeLeaderboard.PointsPerSecond)) + nearMissBonus + coinBonusPoints;
+    }
+
+    private static string FormatPoints(int points)
+    {
+        return Mathf.Max(0, points).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static string FormatDuration(float seconds)

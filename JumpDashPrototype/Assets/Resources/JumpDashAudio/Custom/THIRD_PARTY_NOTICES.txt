@@ -1,0 +1,11 @@
+Piano sample attribution
+Salamander Grand Piano V3 by Alexander Holm.
+https://github.com/sfzinstruments/SalamanderGrandPiano
+Creative Commons Attribution 3.0 Unported:
+https://creativecommons.org/licenses/by/3.0/
+Changes: selected v8 samples were resampled, pitch-shifted, enveloped and mixed
+with room reflections to render JumpDash Snow Etude, an original 32-bar,
+150 BPM D-minor piano composition. No third-party melody or SFZ code was used.
+The same samples and processing were used for the original 16-bar, 75 BPM title prelude.
+The rendered tracks are music_piano_classical.wav and music_piano_title.wav. The coin effect sfx_coin.wav
+is an original synthesized 0.14-second metallic chime.

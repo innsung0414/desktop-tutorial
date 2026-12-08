@@ -1,0 +1,4 @@
+Kenney Particle Pack
+Assets used: circle_02.png and star_03.png
+Source: https://kenney.nl/assets/particle-pack
+License: CC0 1.0 Universal (see LICENSE.txt)

@@ -35,6 +35,7 @@ public class TitleManager : MonoBehaviour
         }
 
         instance = this;
+        GameMusic.PlayTitle();
         isAttractMode = true;
         Time.timeScale = 1f;
         DontDestroyOnLoad(gameObject);
@@ -88,7 +89,10 @@ public class TitleManager : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Return) ||
             Input.GetKeyDown(KeyCode.KeypadEnter) ||
             Input.GetKeyDown(KeyCode.Space))
+        {
+            GameSfx.Play("sfx_ui_click", 0.48f);
             StartGame();
+        }
     }
 
     public void StartGame()
@@ -97,6 +101,7 @@ public class TitleManager : MonoBehaviour
             return;
 
         isStartingGame = true;
+        GameMusic.PlayRide();
         StartCoroutine(FadeIntoRide());
     }
 
@@ -147,7 +152,7 @@ public class TitleManager : MonoBehaviour
             21f, SnowUIFactory.Ice, TextAlignmentOptions.Left,
             new Vector2(0.055f, 0.935f), new Vector2(0f, 0.5f),
             new Vector2(800f, 40f), Vector2.zero, FontStyles.Bold);
-        brand.characterSpacing = 2f;
+        brand.characterSpacing = 0.5f;
 
         TextMeshProUGUI title = SnowUIFactory.CreateText(
             root, "GameTitle", "<color=#F5FCFF>JUMP</color>\n<color=#69E8F6>DASH</color>",
@@ -157,6 +162,15 @@ public class TitleManager : MonoBehaviour
         title.lineSpacing = -15f;
 
         BuildTitleLeaderboard(root);
+        SnowUIFactory.CreateButton(
+            root,
+            "LanguageButton",
+            "LANGUAGE  ENGLISH",
+            Vector2.one,
+            Vector2.one,
+            new Vector2(360f, 58f),
+            new Vector2(-56f, -374f),
+            GameLocalization.ToggleLanguage);
 
         UnityEngine.UI.Image startPanel = SnowUIFactory.CreatePanel(
             root, "StartControls",
@@ -170,7 +184,7 @@ public class TitleManager : MonoBehaviour
             new Vector2(470f, 36f), Vector2.zero, FontStyles.Bold);
 
         UnityEngine.UI.Button startButton = SnowUIFactory.CreateButton(
-            startPanel.transform, "StartButton", "START RIDING   ›",
+            startPanel.transform, "StartButton", "START RIDING   >",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(430f, 88f), Vector2.zero, StartGame);
 
@@ -179,7 +193,7 @@ public class TitleManager : MonoBehaviour
             18f, SnowUIFactory.Ice, TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.16f), new Vector2(0.5f, 0.5f),
             new Vector2(470f, 36f), Vector2.zero, FontStyles.Bold);
-        startHint.characterSpacing = 1.2f;
+        startHint.characterSpacing = 0.4f;
 
         UnityEngine.UI.Image controls = SnowUIFactory.CreatePanel(
             root, "ControlsCard",
@@ -237,7 +251,7 @@ public class TitleManager : MonoBehaviour
                 new Vector2(218f, 30f), new Vector2(76f, y), FontStyles.Bold);
             nickname.richText = false;
             SnowUIFactory.CreateText(
-                card.transform, "TitleTopFiveTime_" + (i + 1), hasScore ? FormatDuration(scores[i].scoreSeconds) : "--:--",
+                card.transform, "TitleTopFiveScore_" + (i + 1), hasScore ? FormatPoints(scores[i].scorePoints) : "---",
                 19f, color, TextAlignmentOptions.Right,
                 Vector2.one, Vector2.one,
                 new Vector2(80f, 30f), new Vector2(-22f, y), FontStyles.Bold);
@@ -270,9 +284,10 @@ public class TitleManager : MonoBehaviour
             Destroy(shadeTexture);
     }
 
-    private static string FormatDuration(int seconds)
+    private static string FormatPoints(int points)
     {
-        return string.Format("{0:00}:{1:00}", seconds / 60, seconds % 60);
+        return Mathf.Max(0, points).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
     }
 }
+
 
